@@ -1,181 +1,281 @@
 # agent-learner
 
-Ingest knowledge from any source — YouTube videos, web articles, local files — distill it into actionable principles via Claude, and output agent-ready formats that coding agents can immediately consume.
+Turn any YouTube video, web article, or local file into actionable rules your coding agent can follow immediately.
 
-## Install
+## What this does
+
+You give it a URL. It extracts the content, sends it through Claude for distillation, and outputs structured principles, patterns, and anti-patterns in a format your agent already understands.
+
+```
+┌─────────────┐     ┌───────────┐     ┌───────────┐     ┌──────────────────┐
+│  YouTube /  │────>│  Extract  │────>│  Distill  │────>│  Agent-ready     │
+│  Web / File │     │  content  │     │  via Claude│     │  output file     │
+└─────────────┘     └───────────┘     └───────────┘     └──────────────────┘
+                     yt-dlp            Claude API         CLAUDE.md rules
+                     trafilatura        or claude CLI      memory files
+                     file read          or heuristic       knowledge cards
+```
+
+**Example**: A 2-hour YouTube talk becomes 14 principles, 8 patterns, and 7 anti-patterns your agent applies on the next task.
+
+## Quick start
+
+### 1. Install
 
 ```bash
 uv pip install -e .
 ```
 
-Or run directly with uv:
+### 2. Configure distillation (pick one)
+
+| Method | Setup | Best for |
+|--------|-------|----------|
+| Claude Code CLI | Install [Claude Code](https://docs.anthropic.com/en/docs/claude-code) and authenticate | Already using Claude Code |
+| API key | `export ANTHROPIC_API_KEY='sk-ant-...'` | Direct API access |
+| No distillation | Pass `--no-distill` | Quick extraction, no API needed |
+
+### 3. Run it
 
 ```bash
-uv run agent-learner <source>
+uv run agent-learner "https://www.youtube.com/watch?v=XyQ4ZTS5dGw" -o output/learned.md
 ```
 
-### Requirements
+You should see:
 
-- Python 3.11+
-- [uv](https://docs.astral.sh/uv/) (recommended)
-- For AI-powered distillation: either `ANTHROPIC_API_KEY` env var or [Claude Code](https://docs.anthropic.com/en/docs/claude-code) CLI installed and authenticated
+```
+Detected source: youtube
+Ingesting content...
+Ingested: Agentic Engineering in Action with Mitchell Hashimoto (156,528 chars)
+Distilling knowledge via Claude...
+Using claude CLI for distillation...
+Extracted 14 principles, 8 patterns, 7 anti-patterns
+Output written to: output/learned.md
+Done: Agentic Engineering in Action with Mitchell Hashimoto
+```
 
-## Usage
+### 4. Use the result
+
+Append the output to your agent's instruction file:
 
 ```bash
-# YouTube video → knowledge card
-agent-learner "https://www.youtube.com/watch?v=VIDEO_ID" -o output/video.md
+# Claude Code
+agent-learner "https://youtu.be/VIDEO" -f rules >> CLAUDE.md
 
-# Web article → CLAUDE.md rules
-agent-learner "https://example.com/article" -f rules -o learned_rules.md
+# GitHub Copilot
+agent-learner "https://youtu.be/VIDEO" -f rules >> .github/copilot-instructions.md
 
-# Any source → Claude Code memory file
-agent-learner "https://example.com/article" -f memory -o memory_file.md
+# OpenAI Codex
+agent-learner "https://youtu.be/VIDEO" -f rules >> AGENTS.md
+```
 
-# Raw structured content (no distillation, no API key needed)
-agent-learner "https://example.com/article" --no-distill -o raw.md
+## Sources
+
+The tool auto-detects the source type from the input — no flags needed.
+
+| Input | Detected as | Extractor |
+|-------|-------------|-----------|
+| `youtube.com/watch?v=...`, `youtu.be/...`, `youtube.com/shorts/...` | YouTube | yt-dlp + youtube-transcript-api |
+| Any `http://` or `https://` URL | Web article | trafilatura |
+| Anything else | Local file | file read |
+
+```bash
+# YouTube video
+agent-learner "https://www.youtube.com/watch?v=XyQ4ZTS5dGw"
+
+# Web article
+agent-learner "https://en.wikipedia.org/wiki/Test-driven_development"
 
 # Local file
-agent-learner ./notes.txt -f knowledge -o distilled.md
+agent-learner ./meeting-notes.txt
 ```
 
-### Options
+## Output formats
 
-| Flag | Description |
-|------|-------------|
-| `--format`, `-f` | Output format: `knowledge` (default), `rules`, `memory`, `raw` |
-| `--output`, `-o` | Output file path (default: stdout) |
-| `--no-distill` | Skip AI distillation, output structured raw content |
-| `--languages`, `-l` | Preferred transcript languages for YouTube (default: `en`) |
+Four formats, each designed for a different use case. All produce markdown.
 
-### Source auto-detection
+| Format | Flag | Purpose | Where it goes |
+|--------|------|---------|---------------|
+| `knowledge` | `-f knowledge` (default) | Full reference with summary, numbered lists, quotes, tools | Human review, project docs |
+| `rules` | `-f rules` | Compact bullet rules + `DO NOT:` lines | Append to `CLAUDE.md`, `copilot-instructions.md`, `AGENTS.md` |
+| `memory` | `-f memory` | YAML frontmatter + structured sections | Drop into `.claude/projects/.../memory/` |
+| `raw` | `-f raw` | Structured wrapper around raw content, no distillation | Archiving, piping to other tools |
 
-The tool automatically detects the source type from the input:
+### Side-by-side: same source, different formats
 
-- **YouTube**: Any `youtube.com/watch`, `youtu.be/`, `youtube.com/shorts/`, or `youtube.com/embed/` URL
-- **Web**: Any `http://` or `https://` URL
-- **File**: Anything else (treated as a local file path)
+**`-f rules`** — goes straight into `CLAUDE.md`:
 
-## Output Formats
-
-### `knowledge` (default)
-
-Structured markdown knowledge card with numbered principles, patterns, anti-patterns, key quotes, tools mentioned, and applicable contexts. Best for human review and comprehensive reference.
-
-### `rules`
-
-Compact CLAUDE.md-appendable block. Principles become bullet rules, anti-patterns become `DO NOT:` rules. Designed to be appended directly to a `CLAUDE.md` file:
-
-```bash
-agent-learner "https://youtu.be/VIDEO" -f rules >> CLAUDE.md
+```markdown
+## Learned: https://en.wikipedia.org/wiki/Test-driven_development
+<!-- Source: ... | Distilled: 2026-03-30 -->
+- Always write the test before writing the production code
+- Never write production code without a corresponding failing test
+- DO NOT: Testing implementation details instead of behavior
+- DO NOT: Creating dependencies between test cases where execution order matters
 ```
 
-### `memory`
+**`-f memory`** — drop into `.claude/projects/.../memory/`:
 
-Claude Code memory file with YAML frontmatter (`name`, `description`, `type: reference`). Drop directly into `.claude/projects/.../memory/`:
+```markdown
+---
+name: test-driven-development
+description: TDD is a disciplined coding methodology where you write a failing test bef
+type: reference
+---
 
-```bash
-agent-learner "https://youtu.be/VIDEO" -f memory -o ~/.claude/projects/my-project/memory/learned_topic.md
+# Test-driven Development
+
+## Key Principles
+- Always write the test before writing the implementation code
+- Run all tests after every change, not just the new test
 ```
 
-### `raw`
+**`-f knowledge`** — full reference card:
 
-Structured markdown wrapper around raw ingested content. No distillation, no API key required. Useful for archiving or feeding into other tools.
+```markdown
+# Agentic Engineering in Action with Mitchell Hashimoto
 
-## Architecture
+> Source: https://www.youtube.com/watch?v=XyQ4ZTS5dGw (youtube)
+> Distilled on: 2026-03-30
+
+## Summary
+Mitchell Hashimoto shares his workflow for using AI coding agents...
+
+## Principles
+1. Always provide the architectural shape of the solution in your prompt
+2. Run the generated code first to verify it works before reviewing quality
+...
+
+## Anti-Patterns
+1. Vibe coding without review: Going from feature to feature without...
+```
+
+## CLI reference
 
 ```
-agent_learner/
-├── cli.py                  # CLI entry point and argument parsing
-├── sources.py              # Source type detection, ingestion routing
-├── distill.py              # Claude API distillation + heuristic fallback
-├── output.py               # 4 output format renderers
-└── ingest/
-    ├── youtube_metadata.py # yt-dlp metadata extraction (15 fields)
-    ├── youtube_transcript.py # youtube-transcript-api with cascading fallback
-    └── web.py              # trafilatura web content extraction
+agent-learner <source> [options]
 ```
 
-### Pipeline
+| Flag | Short | Default | Description |
+|------|-------|---------|-------------|
+| `--format` | `-f` | `knowledge` | Output format: `knowledge`, `rules`, `memory`, `raw` |
+| `--output` | `-o` | stdout | Write to file instead of printing |
+| `--no-distill` | | | Skip Claude distillation, output structured raw content |
+| `--languages` | `-l` | `en` | Preferred transcript language for YouTube |
 
-```
-Source (URL/file)
-  → detect_source_type()     # auto-detect YouTube/web/file
-  → ingest()                 # extract content + metadata
-  → distill()                # Claude API or heuristic fallback
-  → format_*()               # render to chosen output format
-```
+## How it works
+
+### Ingestion
+
+**YouTube** pulls two things in parallel: metadata via yt-dlp (title, channel, chapters, tags, view count — 15 fields total) and the full transcript via youtube-transcript-api. Transcript fetching uses a cascading fallback: manual transcript in your language, then generated, then any available language.
+
+**Web articles** use trafilatura, which strips navigation, ads, and boilerplate to extract the article body, author, and publish date.
+
+**Local files** are read as-is.
 
 ### Distillation
 
-The distillation engine extracts actionable knowledge using Claude. It focuses on **what to do** and **what to avoid**, not summaries:
+The extracted content goes to Claude with a system prompt that forces structured JSON output. The prompt focuses on extracting actionable rules, not summaries:
 
-- **Principles**: Imperative rules ("Always X", "Never Y", "When X, do Y")
-- **Patterns**: Reusable workflows and approaches
-- **Anti-patterns**: What to avoid and why it fails
-- **Key quotes**: Near-exact impactful statements
+- **Principles**: Imperative instructions ("Always X", "Never Y", "When X, do Y")
+- **Patterns**: Reusable workflows — a sequence of steps you repeat
+- **Anti-patterns**: What to avoid, paired with why it fails
+- **Key quotes**: Near-exact statements worth preserving
 - **Tools mentioned**: Specific named tools, libraries, frameworks
-- **Applicable contexts**: Concrete situations where the knowledge applies
+- **Applicable contexts**: Concrete situations like "code review" or "debugging production issues"
 
-**Auth fallback chain**: `ANTHROPIC_API_KEY` → `claude` CLI subprocess → heuristic regex extraction
+**Auth fallback chain**: The distiller tries these in order:
 
-## Agent Integration
-
-### Feed knowledge to Claude Code
-
-```bash
-# Append rules directly to project instructions
-agent-learner "https://youtu.be/VIDEO" -f rules >> CLAUDE.md
-
-# Create a memory file
-agent-learner "https://youtu.be/VIDEO" -f memory \
-  -o ~/.claude/projects/my-project/memory/topic.md
-# Then add a pointer in MEMORY.md
+```
+ANTHROPIC_API_KEY env var
+       │
+       ├── found ──> Anthropic SDK direct call
+       │
+       └── not found
+              │
+              ├── claude CLI installed ──> subprocess call (uses your existing auth)
+              │
+              └── neither ──> heuristic regex extraction (no API needed)
 ```
 
-### Feed knowledge to Copilot
+### Formatting
 
-```bash
-# Append to Copilot instructions
-agent-learner "https://example.com/best-practices" -f rules \
-  >> .github/copilot-instructions.md
+The distilled knowledge is rendered into your chosen format. Each format is a pure function: `DistilledKnowledge` dataclass in, markdown string out.
+
+## Project structure
+
+```
+agent_learner/
+├── cli.py                       # Argument parsing, orchestration
+├── sources.py                   # Auto-detect source type, route to ingestor
+├── distill.py                   # Claude API distillation + heuristic fallback
+├── output.py                    # 4 output format renderers
+└── ingest/
+    ├── youtube_metadata.py      # yt-dlp: 15-field VideoMetadata dataclass
+    ├── youtube_transcript.py    # youtube-transcript-api: cascading language fallback
+    └── web.py                   # trafilatura: article extraction
+tests/
+    └── test_youtube_parser.py   # 29 tests: URL parsing, formatting, output formats
+output/
+    ├── agentic_knowledge.md     # Example: Mitchell Hashimoto talk
+    └── tdd_knowledge.md         # Example: TDD Wikipedia article
 ```
 
-### Feed knowledge to Codex
+## Recipes
+
+### Teach your agent from a conference talk
 
 ```bash
-# Append to Codex agent instructions
-agent-learner "https://example.com/patterns" -f rules >> AGENTS.md
+agent-learner "https://www.youtube.com/watch?v=XyQ4ZTS5dGw" \
+  -f rules -o learned_rules.md
+cat learned_rules.md >> CLAUDE.md
 ```
 
-### Batch learning
+### Build a memory file for Claude Code
 
 ```bash
-# Learn from multiple sources
-for url in \
-  "https://youtu.be/VIDEO1" \
-  "https://youtu.be/VIDEO2" \
-  "https://example.com/article"; do
+agent-learner "https://example.com/best-practices" \
+  -f memory -o ~/.claude/projects/my-project/memory/best_practices.md
+# Then add a line to MEMORY.md pointing to the file
+```
+
+### Batch-learn from multiple sources
+
+```bash
+urls=(
+  "https://www.youtube.com/watch?v=VIDEO1"
+  "https://www.youtube.com/watch?v=VIDEO2"
+  "https://example.com/style-guide"
+)
+for url in "${urls[@]}"; do
   agent-learner "$url" -f rules >> CLAUDE.md
 done
+```
+
+### Archive raw content without distillation
+
+```bash
+# No API key needed
+agent-learner "https://example.com/article" --no-distill -o archive/article.md
 ```
 
 ## Development
 
 ```bash
-# Install dev dependencies
+# Install with dev dependencies
 uv sync
 
-# Run tests
+# Run tests (29 tests, ~0.5s)
 uv run pytest tests/ -v
 
-# Run the tool
+# Run the tool directly
 uv run agent-learner "https://youtu.be/dQw4w9WgXcQ"
 ```
 
 ## Dependencies
 
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) — YouTube metadata extraction
-- [youtube-transcript-api](https://github.com/jdepoix/youtube-transcript-api) — Transcript fetching with language fallback
-- [trafilatura](https://github.com/adbar/trafilatura) — Web article content extraction
-- [anthropic](https://github.com/anthropics/anthropic-sdk-python) — Claude API client for distillation
+| Package | Purpose |
+|---------|---------|
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | YouTube metadata extraction |
+| [youtube-transcript-api](https://github.com/jdepoix/youtube-transcript-api) | Transcript fetching with language fallback |
+| [trafilatura](https://github.com/adbar/trafilatura) | Web article content extraction |
+| [anthropic](https://github.com/anthropics/anthropic-sdk-python) | Claude API client for distillation |
