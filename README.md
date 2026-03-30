@@ -1,22 +1,48 @@
+```
+                           __        __
+   ____ _____ ____  ____  / /_      / /__  ____ __________  ___  _____
+  / __ `/ __ `/ _ \/ __ \/ __/_____/ / _ \/ __ `/ ___/ __ \/ _ \/ ___/
+ / /_/ / /_/ /  __/ / / / /_/_____/ /  __/ /_/ / /  / / / /  __/ /
+ \__,_/\__, /\___/_/ /_/\__/     /_/\___/\__,_/_/  /_/ /_/\___/_/
+       /____/
+ ______________________________________________________________________
+  youtube | articles | files  -->  distill  -->  agent rules
+```
+
 # agent-learner
 
 Turn any YouTube video, web article, or local file into actionable rules your coding agent can follow immediately.
 
 ## What this does
 
-You give it a URL. It extracts the content, sends it through Claude for distillation, and outputs structured principles, patterns, and anti-patterns in a format your agent already understands.
+```
+        .  |  .
+         \ | /              You give it a URL.
+      .---'-'---.           It extracts the content, sends it through
+      |         |           Claude for distillation, and outputs
+      | [o] [o] |           structured principles, patterns, and
+      |         |           anti-patterns in a format your agent
+      |  .---.  |           already understands.
+      |  |>_ |  |
+      |  '---'  |           A 2-hour YouTube talk becomes 14 principles,
+      '----+----'           8 patterns, and 7 anti-patterns your agent
+        .--+--.             applies on the next task.
+        |=====|
+        |=====|
+        '-----'
+```
 
 ```
-┌─────────────┐     ┌───────────┐     ┌───────────┐     ┌──────────────────┐
-│  YouTube /  │────>│  Extract  │────>│  Distill  │────>│  Agent-ready     │
-│  Web / File │     │  content  │     │  via Claude│     │  output file     │
-└─────────────┘     └───────────┘     └───────────┘     └──────────────────┘
-                     yt-dlp            Claude API         CLAUDE.md rules
-                     trafilatura        or claude CLI      memory files
-                     file read          or heuristic       knowledge cards
+ ┌─────────────┐      ┌───────────┐      ┌───────────┐      ┌────────────┐
+ │             │      │           │      │           │      │            │
+ │  YouTube /  │─────>│  Extract  │─────>│  Distill  │─────>│  Agent-    │
+ │  Web / File │      │  content  │      │ via Claude │      │  ready     │
+ │             │      │           │      │           │      │  output    │
+ └─────────────┘      └───────────┘      └───────────┘      └────────────┘
+                        yt-dlp             Claude API         CLAUDE.md
+                        trafilatura        claude CLI          memory files
+                        file read          heuristic           knowledge cards
 ```
-
-**Example**: A 2-hour YouTube talk becomes 14 principles, 8 patterns, and 7 anti-patterns your agent applies on the next task.
 
 ## Quick start
 
@@ -43,14 +69,13 @@ uv run agent-learner "https://www.youtube.com/watch?v=XyQ4ZTS5dGw" -o output/lea
 You should see:
 
 ```
-Detected source: youtube
-Ingesting content...
-Ingested: Agentic Engineering in Action with Mitchell Hashimoto (156,528 chars)
-Distilling knowledge via Claude...
-Using claude CLI for distillation...
-Extracted 14 principles, 8 patterns, 7 anti-patterns
-Output written to: output/learned.md
-Done: Agentic Engineering in Action with Mitchell Hashimoto
+   /|\
+  [o o]  Detected source: youtube
+  |>_ |  Ingesting content...
+  |===|  Ingested: Agentic Engineering in Action (156,528 chars)
+  '---'  Distilling knowledge via Claude...
+         Extracted 14 principles, 8 patterns, 7 anti-patterns
+         Output written to: output/learned.md
 ```
 
 ### 4. Use the result
@@ -70,7 +95,25 @@ agent-learner "https://youtu.be/VIDEO" -f rules >> AGENTS.md
 
 ## Sources
 
-The tool auto-detects the source type from the input — no flags needed.
+The tool auto-detects the source type from the input -- no flags needed.
+
+```
+                .  |  .
+                 \ | /
+              .---'-'---.
+              |  [o][o] |
+              |  |>_ |  |
+              '----+----'
+              _____|_____
+             /     |     \
+            v      v      v
+      ┌──────┐ ┌──────┐ ┌──────┐
+      │  YT  │ │ Web  │ │ File │
+      └──┬───┘ └──┬───┘ └──┬───┘
+         │        │        │
+         v        v        v
+      yt-dlp   trafilat.  read()
+```
 
 | Input | Detected as | Extractor |
 |-------|-------------|-----------|
@@ -93,6 +136,22 @@ agent-learner ./meeting-notes.txt
 
 Four formats, each designed for a different use case. All produce markdown.
 
+```
+                     ┌──────────────────────────────────────┐
+                     │        DistilledKnowledge            │
+                     │  principles | patterns | anti-patterns│
+                     │  quotes | tools | contexts           │
+                     └───┬────────┬────────┬────────┬───────┘
+                         │        │        │        │
+                         v        v        v        v
+                    ┌────────┐┌───────┐┌───────┐┌───────┐
+                    │knowledge││ rules ││memory ││  raw  │
+                    └────────┘└───────┘└───────┘└───────┘
+                     full       CLAUDE   .claude   no API
+                     reference  .md      memory/   needed
+                     card       append   drop-in
+```
+
 | Format | Flag | Purpose | Where it goes |
 |--------|------|---------|---------------|
 | `knowledge` | `-f knowledge` (default) | Full reference with summary, numbered lists, quotes, tools | Human review, project docs |
@@ -102,7 +161,7 @@ Four formats, each designed for a different use case. All produce markdown.
 
 ### Side-by-side: same source, different formats
 
-**`-f rules`** — goes straight into `CLAUDE.md`:
+**`-f rules`** -- goes straight into `CLAUDE.md`:
 
 ```markdown
 ## Learned: https://en.wikipedia.org/wiki/Test-driven_development
@@ -113,7 +172,7 @@ Four formats, each designed for a different use case. All produce markdown.
 - DO NOT: Creating dependencies between test cases where execution order matters
 ```
 
-**`-f memory`** — drop into `.claude/projects/.../memory/`:
+**`-f memory`** -- drop into `.claude/projects/.../memory/`:
 
 ```markdown
 ---
@@ -129,7 +188,7 @@ type: reference
 - Run all tests after every change, not just the new test
 ```
 
-**`-f knowledge`** — full reference card:
+**`-f knowledge`** -- full reference card:
 
 ```markdown
 # Agentic Engineering in Action with Mitchell Hashimoto
@@ -166,7 +225,7 @@ agent-learner <source> [options]
 
 ### Ingestion
 
-**YouTube** pulls two things in parallel: metadata via yt-dlp (title, channel, chapters, tags, view count — 15 fields total) and the full transcript via youtube-transcript-api. Transcript fetching uses a cascading fallback: manual transcript in your language, then generated, then any available language.
+**YouTube** pulls two things in parallel: metadata via yt-dlp (title, channel, chapters, tags, view count -- 15 fields total) and the full transcript via youtube-transcript-api. Transcript fetching uses a cascading fallback: manual transcript in your language, then generated, then any available language.
 
 **Web articles** use trafilatura, which strips navigation, ads, and boilerplate to extract the article body, author, and publish date.
 
@@ -177,7 +236,7 @@ agent-learner <source> [options]
 The extracted content goes to Claude with a system prompt that forces structured JSON output. The prompt focuses on extracting actionable rules, not summaries:
 
 - **Principles**: Imperative instructions ("Always X", "Never Y", "When X, do Y")
-- **Patterns**: Reusable workflows — a sequence of steps you repeat
+- **Patterns**: Reusable workflows -- a sequence of steps you repeat
 - **Anti-patterns**: What to avoid, paired with why it fails
 - **Key quotes**: Near-exact statements worth preserving
 - **Tools mentioned**: Specific named tools, libraries, frameworks
@@ -186,15 +245,16 @@ The extracted content goes to Claude with a system prompt that forces structured
 **Auth fallback chain**: The distiller tries these in order:
 
 ```
-ANTHROPIC_API_KEY env var
-       │
-       ├── found ──> Anthropic SDK direct call
-       │
-       └── not found
-              │
-              ├── claude CLI installed ──> subprocess call (uses your existing auth)
-              │
-              └── neither ──> heuristic regex extraction (no API needed)
+  ANTHROPIC_API_KEY
+         │
+         ├── found ───────> Anthropic SDK direct call
+         │
+         └── not found
+                │
+                ├── claude CLI ──> subprocess (uses your existing auth)
+                │
+                └── neither ─────> heuristic regex extraction
+                                   (no API needed)
 ```
 
 ### Formatting
