@@ -11,7 +11,16 @@ from agent_learner.sources import detect_source_type, ingest
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="agent-learner",
-        description="Ingest knowledge from any source, distill into agent-ready formats.",
+        description=(
+            "Ingest knowledge from any source, distill into agent-ready formats.\n"
+            "\n"
+            "Subcommands:\n"
+            "  wiki init <path>                  Scaffold a knowledge wiki\n"
+            "  wiki ingest <src> --wiki <path>   Ingest a source into the wiki\n"
+            "\n"
+            "Run `agent-learner wiki --help` for the full wiki subcommand tree."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("source", help="YouTube URL, web URL, or local file path")
     parser.add_argument(
@@ -46,6 +55,13 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
+    # Route `agent-learner wiki ...` to the wiki subpackage before the legacy
+    # parser runs, so we don't have to touch any existing argument.
+    if len(sys.argv) > 1 and sys.argv[1] == "wiki":
+        from agent_learner.wiki.cli import main as wiki_main
+
+        sys.exit(wiki_main(sys.argv[2:]))
+
     parser = _build_parser()
     args = parser.parse_args()
 
