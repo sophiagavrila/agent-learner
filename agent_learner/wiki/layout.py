@@ -16,6 +16,7 @@ class WikiPaths:
     entities: Path
     sources: Path
     strategies: Path
+    context: Path
     index: Path
     log: Path
     schema: Path
@@ -32,6 +33,7 @@ class WikiPaths:
             entities=wiki_dir / "entities",
             sources=wiki_dir / "sources",
             strategies=wiki_dir / "strategies",
+            context=wiki_dir / "context",
             index=wiki_dir / "INDEX.md",
             log=wiki_dir / "LOG.md",
             schema=root_path / "CLAUDE.md",
@@ -56,6 +58,7 @@ def init_wiki(root: str | Path) -> WikiPaths:
         paths.entities,
         paths.sources,
         paths.strategies,
+        paths.context,
     ):
         directory.mkdir(parents=True, exist_ok=True)
 

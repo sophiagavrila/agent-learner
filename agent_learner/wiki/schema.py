@@ -19,6 +19,7 @@ VALID_PAGE_TYPES: tuple[str, ...] = (
     "entity",
     "source",
     "strategy",
+    "context",
     "index",
     "log",
 )

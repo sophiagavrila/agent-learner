@@ -16,7 +16,8 @@ under `wiki/`. Read it before every write. Follow it verbatim.
     ├── sources/        # one page per ingested source
     ├── entities/       # one page per proper-noun entity
     ├── concepts/       # one page per abstract concept
-    └── strategies/     # (reserved for future milestones)
+    ├── strategies/     # (reserved for future milestones)
+    └── context/        # agent-ready context packs produced by `learn`
 ```
 
 ## Writing rules
@@ -41,6 +42,7 @@ under `wiki/`. Read it before every write. Follow it verbatim.
 | `entity`   | `wiki/entities/`   | Named thing (tool, person, product)      |
 | `concept`  | `wiki/concepts/`   | Abstract idea or principle               |
 | `strategy` | `wiki/strategies/` | Playbook / reusable approach             |
+| `context`  | `wiki/context/`    | Agent-ready context pack                 |
 | `index`    | `wiki/INDEX.md`    | Table of contents                        |
 | `log`      | `wiki/LOG.md`      | Append-only audit trail                  |
 
