@@ -256,6 +256,60 @@ def _extract_tools(text: str) -> list[str]:
     )
 
 
+def distill_heuristically(
+    *,
+    title: str,
+    content: str,
+    source_url: str,
+    source_type: str,
+) -> DistilledKnowledge:
+    """Distill content without model access.
+
+    This fallback is intentionally deterministic so the learn flow remains
+    useful in fresh environments and in offline tests.
+    """
+    sentences = _split_sentences(content)
+    summary_sentences = sentences[:3]
+    summary = " ".join(summary_sentences)
+    if not summary:
+        summary = f"Captured source content for {title}."
+
+    principles: list[str] = []
+    patterns: list[str] = []
+    anti_patterns: list[str] = []
+    key_quotes: list[str] = []
+
+    for sentence in sentences:
+        stripped = sentence.strip().rstrip(".")
+        if not stripped:
+            continue
+        lower = stripped.lower()
+        if re.match(r"^(?:never|do not|don't|avoid)\b", lower):
+            anti_patterns.append(stripped)
+        elif _IMPERATIVE_PATTERNS.search(stripped):
+            principles.append(stripped)
+        elif _MODAL_PATTERNS.search(stripped):
+            patterns.append(stripped)
+
+    for match in _QUOTE_PATTERN.finditer(content):
+        quote = match.group(1).strip()
+        if len(quote) > 15:
+            key_quotes.append(quote)
+
+    return DistilledKnowledge(
+        title=title,
+        source_url=source_url,
+        source_type=source_type,
+        summary=summary,
+        principles=list(dict.fromkeys(principles))[:20],
+        patterns=list(dict.fromkeys(patterns))[:20],
+        anti_patterns=list(dict.fromkeys(anti_patterns))[:20],
+        key_quotes=list(dict.fromkeys(key_quotes))[:10],
+        tools_mentioned=_extract_tools(content),
+        applicable_contexts=_detect_contexts(content),
+    )
+
+
 def distill_raw(title: str, content: str) -> str:
     """Distill content into structured markdown without using the Claude API.
 
@@ -269,68 +323,49 @@ def distill_raw(title: str, content: str) -> str:
     Returns:
         Structured markdown string with extracted knowledge.
     """
-    sentences = _split_sentences(content)
-
-    principles: list[str] = []
-    guidance: list[str] = []
-    quotes: list[str] = []
-
-    for sentence in sentences:
-        stripped = sentence.strip().rstrip(".")
-        if not stripped:
-            continue
-
-        if _IMPERATIVE_PATTERNS.search(stripped):
-            principles.append(stripped)
-        elif _MODAL_PATTERNS.search(stripped):
-            guidance.append(stripped)
-
-    # Extract quoted text from original content
-    for match in _QUOTE_PATTERN.finditer(content):
-        quote = match.group(1).strip()
-        if len(quote) > 15:
-            quotes.append(quote)
-
-    # Deduplicate while preserving order
-    principles = list(dict.fromkeys(principles))
-    guidance = list(dict.fromkeys(guidance))
-    quotes = list(dict.fromkeys(quotes))
-
-    contexts = _detect_contexts(content)
-    tools = _extract_tools(content)
+    knowledge = distill_heuristically(
+        title=title,
+        content=content,
+        source_url="",
+        source_type="raw",
+    )
 
     # Build structured markdown output
     sections: list[str] = [f"# {title}\n"]
 
-    if principles:
+    if knowledge.principles:
         sections.append("## Principles\n")
-        for p in principles[:20]:
+        for p in knowledge.principles:
             sections.append(f"- {p}")
         sections.append("")
 
-    if guidance:
+    if knowledge.patterns:
         sections.append("## Guidance\n")
-        for g in guidance[:20]:
+        for g in knowledge.patterns:
             sections.append(f"- {g}")
         sections.append("")
 
-    if quotes:
+    if knowledge.key_quotes:
         sections.append("## Key Quotes\n")
-        for q in quotes[:10]:
+        for q in knowledge.key_quotes:
             sections.append(f'> "{q}"')
             sections.append("")
 
-    if tools:
+    if knowledge.tools_mentioned:
         sections.append("## Tools & Technologies Mentioned\n")
-        sections.append(", ".join(tools))
+        sections.append(", ".join(knowledge.tools_mentioned))
         sections.append("")
 
-    if contexts:
+    if knowledge.applicable_contexts:
         sections.append("## Applicable Contexts\n")
-        sections.append(", ".join(contexts))
+        sections.append(", ".join(knowledge.applicable_contexts))
         sections.append("")
 
-    if not principles and not guidance and not quotes:
+    if (
+        not knowledge.principles
+        and not knowledge.patterns
+        and not knowledge.key_quotes
+    ):
         sections.append("_No actionable principles could be extracted with heuristic analysis._\n")
         sections.append("Set ANTHROPIC_API_KEY to use AI-powered distillation.")
 

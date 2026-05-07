@@ -11,7 +11,7 @@
 
 # agent-learner
 
-Turn any YouTube video, web article, or local file into actionable rules your coding agent can follow immediately.
+Turn any YouTube video, web article, or local file into durable, agent-ready knowledge your coding agent can recall immediately.
 
 ## What this does
 
@@ -46,7 +46,7 @@ Turn any YouTube video, web article, or local file into actionable rules your co
 
 ## Quick start
 
-### 1. Install
+### 1. Install for local use
 
 ```bash
 uv pip install -e .
@@ -58,29 +58,77 @@ uv pip install -e .
 |--------|-------|----------|
 | Claude Code CLI | Install [Claude Code](https://docs.anthropic.com/en/docs/claude-code) and authenticate | Already using Claude Code |
 | API key | `export ANTHROPIC_API_KEY='sk-ant-...'` | Direct API access |
-| No distillation | Pass `--no-distill` | Quick extraction, no API needed |
+| Offline heuristic | `learn --no-ai` or legacy `--no-distill` | Quick extraction/learning, no API needed |
 
-### 3. Run it
+### 3. Learn from a source
 
 ```bash
-uv run agent-learner "https://www.youtube.com/watch?v=XyQ4ZTS5dGw" -o output/learned.md
+uv run agent-learner learn "https://www.youtube.com/watch?v=XyQ4ZTS5dGw"
 ```
 
 You should see:
 
 ```
-   /|\
-  [o o]  Detected source: youtube
-  |>_ |  Ingesting content...
-  |===|  Ingested: Agentic Engineering in Action (156,528 chars)
-  '---'  Distilling knowledge via Claude...
-         Extracted 14 principles, 8 patterns, 7 anti-patterns
-         Output written to: output/learned.md
+Learned: Agentic Engineering in Action
+  source_id:       youtube-XyQ4ZTS5dGw
+  distillation:    claude
+  source_page:     ~/.agent-learner/wiki/sources/youtube-XyQ4ZTS5dGw.md
+  raw_content:     ~/.agent-learner/raw/youtube-XyQ4ZTS5dGw.md
+  context_pack:    ~/.agent-learner/wiki/context/youtube-XyQ4ZTS5dGw.md
+  latest_context:  ~/.agent-learner/LATEST.md
 ```
 
-### 4. Use the result
+The learned store defaults to `~/.agent-learner`. For GitHub durability across machines, point `AGENT_LEARNER_HOME` at a cloned Git-backed knowledge repo:
 
-Append the output to your agent's instruction file:
+```bash
+export AGENT_LEARNER_HOME="$HOME/Documents/workspace/agent-learner-knowledge"
+git init "$AGENT_LEARNER_HOME"
+uv run agent-learner learn "https://youtu.be/VIDEO"
+git -C "$AGENT_LEARNER_HOME" add .
+git -C "$AGENT_LEARNER_HOME" commit -m "learn youtube video"
+```
+
+### 4. Recall what was learned
+
+```bash
+uv run agent-learner recall "testing feedback loops"
+```
+
+With no query, recall returns the latest learned context packs:
+
+```bash
+uv run agent-learner recall
+```
+
+### 5. Use inside Copilot CLI
+
+This repo includes a Copilot CLI extension at `.github/extensions/agent-learner/extension.mjs`.
+
+**Project use:** run Copilot from this repo and reload extensions. Copilot gets two tools:
+
+- `agent_learner_learn` — learn from a YouTube URL, article URL, or local file
+- `agent_learner_recall` — recall latest or query-matching learned context
+
+**Global use:** install the CLI on your PATH, then copy the extension into the user extension directory:
+
+```bash
+uv tool install -e .
+mkdir -p ~/.copilot/extensions/agent-learner
+cp .github/extensions/agent-learner/extension.mjs ~/.copilot/extensions/agent-learner/extension.mjs
+```
+
+Then paste a source into Copilot with a natural instruction:
+
+```text
+Learn this video and use it as context for future agent workflows:
+https://www.youtube.com/watch?v=XyQ4ZTS5dGw
+```
+
+Copilot can call `agent_learner_learn`, then use the returned source page, raw transcript/content path, and context pack immediately.
+
+### Legacy one-shot output
+
+You can still render a one-shot output file without writing to the learned store:
 
 ```bash
 # Claude Code
@@ -212,7 +260,30 @@ Mitchell Hashimoto shares his workflow for using AI coding agents...
 
 ```
 agent-learner <source> [options]
+agent-learner learn <source> [options]
+agent-learner recall [query] [options]
 ```
+
+### Durable learning commands
+
+| Command | Purpose |
+|---------|---------|
+| `agent-learner learn <source>` | Ingest, distill, and persist a source into the learned store |
+| `agent-learner recall [query]` | Return latest or query-matching agent context packs |
+
+| Learn flag | Default | Description |
+|------------|---------|-------------|
+| `--store` | `AGENT_LEARNER_HOME` or `~/.agent-learner` | Knowledge store root |
+| `--no-ai` | false | Force deterministic heuristic distillation |
+| `--json` | false | Print machine-readable JSON for extensions/automation |
+
+| Recall flag | Default | Description |
+|-------------|---------|-------------|
+| `--store` | `AGENT_LEARNER_HOME` or `~/.agent-learner` | Knowledge store root |
+| `--limit` | `3` | Maximum context packs to return |
+| `--json` | false | Print machine-readable JSON for extensions/automation |
+
+### Legacy one-shot flags
 
 | Flag | Short | Default | Description |
 |------|-------|---------|-------------|
@@ -266,6 +337,8 @@ The distilled knowledge is rendered into your chosen format. Each format is a pu
 ```
 agent_learner/
 ├── cli.py                       # Argument parsing, orchestration
+├── learn.py                     # Durable learn/recall store logic
+├── learn_cli.py                 # learn/recall command handlers
 ├── sources.py                   # Auto-detect source type, route to ingestor
 ├── distill.py                   # Claude API distillation + heuristic fallback
 ├── output.py                    # 4 output format renderers
@@ -274,7 +347,9 @@ agent_learner/
     ├── youtube_transcript.py    # youtube-transcript-api: cascading language fallback
     └── web.py                   # trafilatura: article extraction
 tests/
-    └── test_youtube_parser.py   # 29 tests: URL parsing, formatting, output formats
+    ├── test_youtube_parser.py
+    ├── test_learn_flow.py       # Durable learn/recall evals
+    └── test_copilot_extension.py
 output/
     ├── agentic_knowledge.md     # Example: Mitchell Hashimoto talk
     └── tdd_knowledge.md         # Example: TDD Wikipedia article
@@ -324,11 +399,11 @@ agent-learner "https://example.com/article" --no-distill -o archive/article.md
 # Install with dev dependencies
 uv sync
 
-# Run tests (29 tests, ~0.5s)
-uv run pytest tests/ -v
+# Run tests
+uv run --extra dev pytest tests/ -q
 
 # Run the tool directly
-uv run agent-learner "https://youtu.be/dQw4w9WgXcQ"
+uv run agent-learner learn "https://youtu.be/dQw4w9WgXcQ"
 ```
 
 ## Dependencies

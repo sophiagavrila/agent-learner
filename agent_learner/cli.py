@@ -62,6 +62,11 @@ def main() -> None:
 
         sys.exit(wiki_main(sys.argv[2:]))
 
+    if len(sys.argv) > 1 and sys.argv[1] in {"learn", "recall"}:
+        from agent_learner.learn_cli import main as learn_main
+
+        sys.exit(learn_main(sys.argv[1:]))
+
     parser = _build_parser()
     args = parser.parse_args()
 
